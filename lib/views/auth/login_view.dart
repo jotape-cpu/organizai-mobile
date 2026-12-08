@@ -4,6 +4,7 @@ import '../../utils/app_theme.dart';
 import '../home/home_view.dart';
 import 'register_view.dart';
 
+/// Tela de autenticação com suporte a e-mail/senha, recuperação de senha e Google Sign-In.
 class LoginView extends StatefulWidget {
   final AuthController authController;
 
@@ -26,6 +27,7 @@ class _LoginViewState extends State<LoginView> {
     super.dispose();
   }
 
+  /// Valida o formulário e realiza login via API ou fallback SQLite local.
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -53,6 +55,7 @@ class _LoginViewState extends State<LoginView> {
     }
   }
 
+  /// Autentica o usuário utilizando a conta Google e sincroniza com o backend.
   Future<void> _handleGoogleLogin() async {
     final success = await widget.authController.signInWithGoogle();
     if (!mounted) return;
@@ -75,6 +78,7 @@ class _LoginViewState extends State<LoginView> {
     }
   }
 
+  /// Exibe diálogo modal para redefinição de senha do usuário.
   void _showResetPasswordDialog() {
     final emailCtrl = TextEditingController(text: _emailController.text.trim());
     final newPassCtrl = TextEditingController();
@@ -160,6 +164,7 @@ class _LoginViewState extends State<LoginView> {
                         Icons.check_circle_outline_rounded,
                         size: 56,
                         color: AppTheme.primaryBlack,
+                        semanticLabel: 'Logotipo do aplicativo Organizai',
                       ),
                       const SizedBox(height: 12),
                       const Text(
@@ -200,6 +205,9 @@ class _LoginViewState extends State<LoginView> {
                           labelText: 'Senha',
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
+                            tooltip: _obscurePassword
+                                ? 'Mostrar senha'
+                                : 'Ocultar senha',
                             icon: Icon(
                               _obscurePassword
                                   ? Icons.visibility_outlined
@@ -227,31 +235,39 @@ class _LoginViewState extends State<LoginView> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      ElevatedButton(
-                        onPressed: loading ? null : _handleLogin,
-                        child: loading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text('Entrar'),
+                      Semantics(
+                        button: true,
+                        label: 'Entrar na conta',
+                        child: ElevatedButton(
+                          onPressed: loading ? null : _handleLogin,
+                          child: loading
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text('Entrar'),
+                        ),
                       ),
                       const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: loading ? null : _handleGoogleLogin,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(double.infinity, 48),
-                          side: const BorderSide(color: AppTheme.borderGray),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                      Semantics(
+                        button: true,
+                        label: 'Entrar utilizando conta Google',
+                        child: OutlinedButton.icon(
+                          onPressed: loading ? null : _handleGoogleLogin,
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(double.infinity, 48),
+                            side: const BorderSide(color: AppTheme.borderGray),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
+                          icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
+                          label: const Text('Continuar com Google'),
                         ),
-                        icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
-                        label: const Text('Continuar com Google'),
                       ),
                       const SizedBox(height: 20),
                       Row(

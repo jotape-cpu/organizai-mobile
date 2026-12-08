@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
 
+/// Representa um par de coordenadas geográficas simples.
 class GeoPoint {
   final double latitude;
   final double longitude;
@@ -12,10 +14,25 @@ class GeoPoint {
   });
 }
 
+/// Resultado do cálculo de rota entre dois pontos no mapa.
+class RouteResult {
+  final List<LatLng> points;
+  final double distanceKm;
+  final int durationMinutes;
+
+  const RouteResult({
+    required this.points,
+    required this.distanceKm,
+    required this.durationMinutes,
+  });
+}
+
+/// Serviço responsável por GPS, geocodificação (Nominatim) e cálculo de rotas (OSRM).
 class LocationService {
   static const double defaultLat = -5.0892;
   static const double defaultLng = -42.8019;
 
+  /// Obtém a posição atual do dispositivo validando permissões de GPS.
   Future<Position> getCurrentPosition() async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
@@ -39,6 +56,7 @@ class LocationService {
     return await Geolocator.getCurrentPosition();
   }
 
+  /// Converte coordenadas (latitude/longitude) em endereço legível.
   Future<String> getAddressFromCoordinates(
     double latitude,
     double longitude,
@@ -80,6 +98,7 @@ class LocationService {
     return '${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}';
   }
 
+  /// Busca coordenadas geográficas a partir de um endereço textual.
   Future<GeoPoint?> getCoordinatesFromAddress(String address) async {
     try {
       final uri = Uri.parse(
@@ -104,5 +123,55 @@ class LocationService {
       }
     } catch (_) {}
     return null;
+  }
+
+  /// Calcula a rota viária, distância (km) e tempo estimado entre origem e destino.
+  Future<RouteResult> calculateRoute(LatLng origin, LatLng destination) async {
+    try {
+      final uri = Uri.parse(
+        'https://router.project-osrm.org/route/v1/driving/'
+        '${origin.longitude},${origin.latitude};'
+        '${destination.longitude},${destination.latitude}'
+        '?overview=full&geometries=geojson',
+      );
+      final response = await http.get(uri).timeout(const Duration(seconds: 8));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final routes = data['routes'] as List<dynamic>;
+        if (routes.isNotEmpty) {
+          final route = routes.first as Map<String, dynamic>;
+          final distanceMeters = (route['distance'] as num).toDouble();
+          final durationSeconds = (route['duration'] as num).toDouble();
+          final coords = (route['geometry']['coordinates'] as List<dynamic>);
+
+          final points = coords
+              .map((c) => LatLng(
+                    (c[1] as num).toDouble(),
+                    (c[0] as num).toDouble(),
+                  ))
+              .toList();
+
+          return RouteResult(
+            points: points,
+            distanceKm: distanceMeters / 1000,
+            durationMinutes: (durationSeconds / 60).ceil(),
+          );
+        }
+      }
+    } catch (_) {}
+
+    // Fallback em linha reta caso o serviço externo esteja offline
+    final meters = Geolocator.distanceBetween(
+      origin.latitude,
+      origin.longitude,
+      destination.latitude,
+      destination.longitude,
+    );
+    return RouteResult(
+      points: [origin, destination],
+      distanceKm: meters / 1000,
+      durationMinutes: ((meters / 1000) * 2).ceil(),
+    );
   }
 }
